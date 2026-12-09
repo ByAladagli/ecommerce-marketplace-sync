@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { isValidEan13, parseBulkCatalogCsv, MarketplaceSyncEngine } from "../dist/sync-engine.js";
+
+test("isValidEan13 verifies GS1 check digits accurately", () => {
+  assert.equal(isValidEan13("8690000000012"), true);
+  assert.equal(isValidEan13("8690000000010"), false);
+  assert.equal(isValidEan13("123"), false);
+});
+
+test("parseBulkCatalogCsv parses valid rows and reports invalid barcode/price rows", () => {
+  const csv = [
+    "barcode;sku;title;variant;stock;listPrice;salePrice",
+    "8690000000012;SDR-101;Klasik Deri Ayakkabi;42 / Siyah;15;2490;1990",
+    "8690000000010;SDR-BAD;Bozuk Barkod;41 / Kahve;10;1500;1200",
+    "8690000000029;SDR-102;Sneaker Beyaz;43 / Beyaz;8;1800;1450",
+  ].join("\n");
+
+  const parsed = parseBulkCatalogCsv(csv);
+  assert.equal(parsed.items.length, 2);
+  assert.equal(parsed.errors.length, 1);
+  assert.equal(parsed.errors[0].reason, "INVALID_EAN13");
+});
+
+test("MarketplaceSyncEngine handles idempotent order deduction and computes Trendyol/Hepsiburada deltas", () => {
+  const engine = new MarketplaceSyncEngine();
+  engine.upsertCatalog([
+    {
+      barcode: "8690000000012",
+      sku: "SDR-101",
+      title: "Klasik Deri Ayakkabi",
+      variant: "42 / Siyah",
+      stock: 10,
+      listPrice: 2490,
+      salePrice: 2000,
+      currency: "TRY",
+    },
+  ]);
+
+  const order1 = engine.applyOrderDeduction("ORD-9001", [{ barcode: "8690000000012", qty: 3 }]);
+  assert.equal(order1.ok, true);
+  assert.equal(order1.replay, false);
+  assert.equal(engine.getSku("8690000000012")?.stock, 7);
+
+  // Idempotent replay must NOT double-deduct stock
+  const order1Replay = engine.applyOrderDeduction("ORD-9001", [{ barcode: "8690000000012", qty: 3 }]);
+  assert.equal(order1Replay.ok, true);
+  assert.equal(order1Replay.replay, true);
+  assert.equal(engine.getSku("8690000000012")?.stock, 7);
+
+  const diffs = engine.computeChannelDiff(
+    "trendyol",
+    [{ channel: "trendyol", barcode: "8690000000012", stock: 10, salePrice: 2000 }],
+    1.1, // +10% marketplace commission adjustment
+  );
+  assert.equal(diffs.length, 1);
+  assert.equal(diffs[0].reason, "BOTH_CHANGED");
+  assert.equal(diffs[0].nextStock, 7);
+  assert.equal(diffs[0].nextPrice, 2200);
+});

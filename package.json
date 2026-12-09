@@ -1,0 +1,33 @@
+{
+  "name": "ecommerce-marketplace-sync",
+  "version": "1.0.0",
+  "description": "Trendyol, Hepsiburada & N11 Two-Way Inventory/Price Sync, EAN-13 Barcode Validator & Bulk CSV SKU Importer in TypeScript",
+  "type": "module",
+  "main": "dist/sync-engine.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/sync-engine.test.ts"
+  },
+  "keywords": [
+    "ecommerce",
+    "trendyol",
+    "hepsiburada",
+    "n11",
+    "marketplace",
+    "barcode",
+    "ean13",
+    "inventory-sync",
+    "csv-import",
+    "typescript"
+  ],
+  "author": "Mehmet Hilmi Özkan <https://mehmethilmiozkan.com>",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
