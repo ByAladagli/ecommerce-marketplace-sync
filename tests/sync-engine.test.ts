@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { isValidEan13, parseBulkCatalogCsv, MarketplaceSyncEngine } from "../dist/sync-engine.js";
 import { buildTrendyolAuthHeader, pushTrendyolPriceAndInventory } from "../dist/clients/marketplace-http.js";
+import { pushHepsiburadaInventory, exportGoogleMerchantXml } from "../dist/clients/hepsiburada-http.js";
 
 test("isValidEan13 verifies GS1 check digits accurately", () => {
   assert.equal(isValidEan13("8690000000012"), true);
@@ -87,4 +88,24 @@ test("Trendyol HTTP client builds Basic auth and retries transient 429/503 respo
   assert.equal(res.ok, true);
   assert.equal(res.attempts, 2);
   assert.equal(res.batchRequestId, "batch_777");
+});
+
+test("Hepsiburada client pushes inventory with retry and Google Merchant XML exports valid items", async () => {
+  let calls = 0;
+  const hb = await pushHepsiburadaInventory({
+    creds: { merchantId: "hb_1", username: "u", password: "p" },
+    items: [{ channel: "hepsiburada", barcode: "8690000000012", sku: "SDR-101", nextStock: 5, nextPrice: 1990, reason: "STOCK_CHANGED" }],
+    fetcher: async () => {
+      calls += 1;
+      return calls === 1 ? new Response(null, { status: 503 }) : new Response("{}", { status: 200 });
+    },
+  });
+  assert.equal(hb.ok, true);
+  assert.equal(hb.attempts, 2);
+
+  const xml = exportGoogleMerchantXml("Sidar", "https://sidar.net.tr", [
+    { barcode: "8690000000012", sku: "SDR-101", title: "Deri Ayakkabi", variant: "42", stock: 5, listPrice: 2490, salePrice: 1990, currency: "TRY" },
+  ]);
+  assert.ok(xml.includes("<g:gtin>8690000000012</g:gtin>"));
+  assert.ok(xml.includes("1990.00 TRY"));
 });
