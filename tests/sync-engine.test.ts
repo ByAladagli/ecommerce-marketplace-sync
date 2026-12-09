@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isValidEan13, parseBulkCatalogCsv, MarketplaceSyncEngine } from "../dist/sync-engine.js";
+import { buildTrendyolAuthHeader, pushTrendyolPriceAndInventory } from "../dist/clients/marketplace-http.js";
 
 test("isValidEan13 verifies GS1 check digits accurately", () => {
   assert.equal(isValidEan13("8690000000012"), true);
@@ -57,4 +58,33 @@ test("MarketplaceSyncEngine handles idempotent order deduction and computes Tren
   assert.equal(diffs[0].reason, "BOTH_CHANGED");
   assert.equal(diffs[0].nextStock, 7);
   assert.equal(diffs[0].nextPrice, 2200);
+});
+
+test("Trendyol HTTP client builds Basic auth and retries transient 429/503 responses", async () => {
+  const creds = { supplierId: "998877", apiKey: "key1", apiSecret: "sec1" };
+  const auth = buildTrendyolAuthHeader(creds);
+  assert.equal(auth, "Basic " + Buffer.from("key1:sec1").toString("base64"));
+
+  let callCount = 0;
+  const res = await pushTrendyolPriceAndInventory({
+    creds,
+    items: [
+      {
+        channel: "trendyol",
+        barcode: "8690000000012",
+        sku: "SDR-101",
+        nextStock: 7,
+        nextPrice: 2200,
+        reason: "BOTH_CHANGED",
+      },
+    ],
+    fetcher: async () => {
+      callCount += 1;
+      if (callCount === 1) return new Response(null, { status: 429 });
+      return new Response(JSON.stringify({ batchRequestId: "batch_777" }), { status: 200 });
+    },
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.attempts, 2);
+  assert.equal(res.batchRequestId, "batch_777");
 });
