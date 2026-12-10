@@ -84,6 +84,17 @@ export function parseBulkCatalogCsv(csvText: string): { items: CatalogSku[]; err
   return { items, errors };
 }
 
+export function aggregateOrderLines(lines: readonly { barcode: string; qty: number }[]): Map<string, number> | null {
+  if (lines.length === 0) return null;
+  const totals = new Map<string, number>();
+  for (const line of lines) {
+    const qty = (totals.get(line.barcode) ?? 0) + line.qty;
+    if (!Number.isSafeInteger(line.qty) || line.qty <= 0 || !Number.isSafeInteger(qty)) return null;
+    totals.set(line.barcode, qty);
+  }
+  return totals;
+}
+
 export class MarketplaceSyncEngine {
   private readonly catalog = new Map<string, CatalogSku>();
   private readonly processedOrders = new Set<string>();
@@ -98,7 +109,8 @@ export class MarketplaceSyncEngine {
   }
 
   public getSku(barcode: string): CatalogSku | undefined {
-    return this.catalog.get(barcode);
+    const item = this.catalog.get(barcode);
+    return item && { ...item };
   }
 
   /**
@@ -108,16 +120,14 @@ export class MarketplaceSyncEngine {
     if (this.processedOrders.has(orderId)) {
       return { ok: true, replay: true };
     }
-    for (const line of lines) {
-      const item = this.catalog.get(line.barcode);
-      if (!item) return { ok: false, replay: false, error: `SKU_NOT_FOUND:${line.barcode}` };
-      if (!Number.isInteger(line.qty) || line.qty <= 0) return { ok: false, replay: false, error: "INVALID_QTY" };
-      if (item.stock < line.qty) return { ok: false, replay: false, error: `OUT_OF_STOCK:${line.barcode}` };
+    const requested = aggregateOrderLines(lines);
+    if (!requested) return { ok: false, replay: false, error: "INVALID_QTY" };
+    for (const [barcode, qty] of requested) {
+      const item = this.catalog.get(barcode);
+      if (!item) return { ok: false, replay: false, error: `SKU_NOT_FOUND:${barcode}` };
+      if (item.stock < qty) return { ok: false, replay: false, error: `OUT_OF_STOCK:${barcode}` };
     }
-    for (const line of lines) {
-      const item = this.catalog.get(line.barcode)!;
-      item.stock -= line.qty;
-    }
+    for (const [barcode, qty] of requested) this.catalog.get(barcode)!.stock -= qty;
     this.processedOrders.add(orderId);
     return { ok: true, replay: false };
   }

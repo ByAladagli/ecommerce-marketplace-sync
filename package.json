@@ -7,7 +7,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test tests/sync-engine.test.ts"
+    "test": "npm run build && node --test tests/*.test.ts"
   },
   "keywords": [
     "ecommerce",

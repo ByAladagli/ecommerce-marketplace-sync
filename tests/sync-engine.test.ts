@@ -109,3 +109,13 @@ test("Hepsiburada client pushes inventory with retry and Google Merchant XML exp
   assert.ok(xml.includes("<g:gtin>8690000000012</g:gtin>"));
   assert.ok(xml.includes("1990.00 TRY"));
 });
+
+test("an order with the same barcode on multiple lines cannot oversell", () => {
+  const engine = new MarketplaceSyncEngine();
+  engine.upsertCatalog([{barcode:"8690000000012",sku:"CASE",title:"Test",variant:"",stock:5,listPrice:50,salePrice:50,currency:"TRY"}]);
+  const lines=[{barcode:"8690000000012",qty:3},{barcode:"8690000000012",qty:3}];
+  assert.equal(engine.applyOrderDeduction("dedupe",lines).ok,false);
+  assert.equal(engine.getSku("8690000000012")?.stock,5);
+  assert.equal(engine.applyOrderDeduction("dedupe",[{barcode:"8690000000012",qty:2},{barcode:"8690000000012",qty:3}]).ok,true);
+  assert.equal(engine.getSku("8690000000012")?.stock,0);
+});
