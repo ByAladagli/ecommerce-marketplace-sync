@@ -50,3 +50,9 @@ node dist/cli.js --preview-hepsiburada catalog.csv approved-export.json
 ```
 
 `approved-export.json`: `[{ "barcode": "8690000000012", "stock": 3, "salePrice": 100 }]`. Dışa aktarım dosyasını işletme sağlar. Bu komut ağ isteği yapmaz, yeni fiyat/stok yayınlamaz. Gerçek mağaza bağlantısı ve sipariş mutabakatı ayrı izinli pilot gerektirir.
+
+---
+
+## Pazaryeri stok takibi ve fiyat eşitleme
+
+Aynı ürünü Trendyol, Hepsiburada ve N11’de satıyorsanız bu depo, stok ve fiyatları ayrı ayrı güncellemek yerine eşitleyen yazılımın çekirdeğini gösterir. Tam bir e-ticaret sitesi değil; ürün ve stok entegrasyonu örneği. [E-ticaret ve pazaryeri yazılımı](https://mehmethilmiozkan.com/tr/hizmetler/e-ticaret-yazilimi).
